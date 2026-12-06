@@ -1,4 +1,5 @@
 """Minimal GitHub REST/GraphQL client (stdlib only)."""
+import http.client
 import json
 import logging
 import re
@@ -50,8 +51,10 @@ class GitHub:
                     time.sleep(2 ** attempt)
                     continue
                 raise GitHubError(e.code, msg) from None
-            except urllib.error.URLError as e:
-                log.warning("%s %s -> %s, retrying", method, url, e.reason)
+            except (OSError, http.client.HTTPException) as e:
+                # URLError (connect failures), timeouts and resets, and IncompleteRead when the
+                # connection drops mid-body: all transient.
+                log.warning("%s %s -> %r, retrying", method, url, getattr(e, "reason", e))
                 time.sleep(2 ** attempt)
         raise GitHubError(0, f"giving up on {method} {url}")
 
